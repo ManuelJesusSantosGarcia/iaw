@@ -81,6 +81,9 @@ services:
     image: alpine:3.20
     container_name: iawb7-cliente
     hostname: cliente
+    extra_hosts:
+      - "cumbres.localhost:127.0.0.1"
+      - "rutas.localhost:127.0.0.1"
     # curl y ab para mirar desde fuera, y socat para que https://cumbres.localhost:8453 llegue al contenedor nginx
     command: sh -c "apk add --no-cache curl socat apache2-utils >/dev/null && exec socat TCP-LISTEN:8453,fork,reuseaddr TCP:nginx:8453"
     networks: [lab]
