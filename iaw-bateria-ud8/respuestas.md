@@ -1,16 +1,11 @@
-# Explícalo con tus palabras
+# Respuestas de la batería UD8
 
-Cuando tengas el comprobador en verde, contesta aquí sin mirar los apuntes (2–4 líneas cada una).
-Es lo que te preguntarán en la defensa de la práctica.
+1. WP-CLI permite repetir y programar tareas y ejecutar cambios desde la terminal aunque el escritorio de WordPress no cargue. Por ejemplo, el club puede programar una copia nocturna y guardar el resultado en un registro.
 
-1. ¿Por qué administrar con WP-CLI y un script en vez de con el escritorio? Pon un caso del club en el que el escritorio
-   no sirva.
+2. Ejecutar `montar.sh` varias veces deja el mismo estado final. Antes de crear un usuario consulto si existe y antes de borrar un plugin consulto si sigue instalado.
 
-2. ¿Qué quiere decir que `montar.sh` es idempotente? ¿Cómo lo consigues al crear un usuario y al borrar un plugin?
+3. Sin `--reassign`, WP-CLI avisa de que se eliminarán las entradas asociadas si confirmo la baja. Con `--reassign`, las entradas pasan al usuario elegido, en este caso a presidencia.
 
-3. Borras a un usuario que ha escrito entradas. ¿Qué pasa con ellas si no pones `--reassign`? ¿Y si lo pones?
+4. La copia contiene la base de datos en SQL y un archivo de `wp-content` con temas, plugins y medios. La restauración comprueba que ambos archivos tengan contenido y que el archivo comprimido pueda extraerse antes de sustituir archivos o importar la base.
 
-4. ¿Qué dos cosas guarda `cumbres.sh copia` y por qué no basta con una? ¿Qué comprueba `restaurar` antes de tocar nada?
-
-5. ¿Por qué se cambia la dirección con `wp search-replace` y no con un `UPDATE … REPLACE()`? ¿Qué es `--skip-columns=guid`
-   y por qué se usa?
+5. `wp search-replace` entiende los datos serializados de WordPress y actualiza también la longitud de las cadenas. `--skip-columns=guid` conserva los identificadores de las entradas para que los lectores RSS no las confundan con noticias nuevas.

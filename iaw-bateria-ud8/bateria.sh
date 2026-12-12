@@ -53,7 +53,7 @@ case "${1:-ayuda}" in
         echo "Lanzo tu montar.sh una vez (los ejemplos 👀):"; montar
     fi
     echo
-    echo "${V}✔ En marcha:${X} https://cumbres.localhost:8454  (presidencia / Presidencia-Cumbres-2026)"
+    echo "${V}✔ En marcha:${X} https://cumbres.localhost:8455  (presidencia / Presidencia-Cumbres-2026)"
     echo "  El certificado es de prueba: acepta el aviso del navegador."
     echo "  Ahora: ${N}./bateria.sh comprobar${X}  (al principio, solo los ejemplos 👀 en verde: 3 de 36)" ;;
   comprobar)

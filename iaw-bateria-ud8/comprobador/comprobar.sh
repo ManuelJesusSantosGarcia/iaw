@@ -6,8 +6,8 @@
 set -u   # sin pipefail: «… | grep -q» corta la tubería al encontrar y daría falsos fallos
 cd "$(dirname "$0")/.."
 SOLO=${1:-}
-VIEJA=https://cumbres.localhost:8454
-NUEVA=https://montana.localhost:8454
+VIEJA=https://cumbres.localhost:8455
+NUEVA=https://montana.localhost:8455
 
 V=$'\e[32m'; R=$'\e[31m'; A=$'\e[33m'; G=$'\e[90m'; N=$'\e[1m'; X=$'\e[0m'
 
@@ -362,8 +362,8 @@ cierre_bloque
 b7_mudanza() {
     local h s c viejas guid
     h=$(wp option get home | tr -d '\r'); s=$(wp option get siteurl | tr -d '\r'); c=$(codigo "$NUEVA/")
-    viejas=$(wp db query "SELECT COUNT(*) FROM ${P}posts WHERE post_content LIKE '%cumbres.localhost:8454%'" --skip-column-names | tr -d '\r')
-    guid=$(wp db query "SELECT COUNT(*) FROM ${P}posts WHERE guid LIKE '%cumbres.localhost:8454%'" --skip-column-names | tr -d '\r')
+    viejas=$(wp db query "SELECT COUNT(*) FROM ${P}posts WHERE post_content LIKE '%cumbres.localhost:8455%'" --skip-column-names | tr -d '\r')
+    guid=$(wp db query "SELECT COUNT(*) FROM ${P}posts WHERE guid LIKE '%cumbres.localhost:8455%'" --skip-column-names | tr -d '\r')
     MSG="home=$h · siteurl=$s · $NUEVA/ da $c · contenidos con la dirección vieja: ${viejas:-?}"
     [ "$h" = "$NUEVA" ] && [ "$s" = "$NUEVA" ] && [ "$c" = 200 ] && [ "${viejas:-1}" = 0 ] || {
         [ "$h" = "$NUEVA" ] && [ "${viejas:-0}" -gt 0 ] && TRAMPA="Solo has cambiado los ajustes: los enlaces de dentro de las entradas siguen a la dirección vieja. wp search-replace lo cambia en todas las tablas."

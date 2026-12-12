@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOTPW=raiz-de-la-bateria
-U=https://cumbres.localhost:8454
+U=https://cumbres.localhost:8455
 wp() { docker compose exec -T admin wp "$@"; }
 for _ in $(seq 1 60); do [ -e www/cumbres/index.php ] && break; sleep 1; done
 docker compose exec -T db mariadb -uroot -p"$ROOTPW" >/dev/null <<'SQL'

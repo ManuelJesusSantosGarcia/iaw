@@ -17,7 +17,7 @@ code .
 
 | Orden | Para qué |
 |---|---|
-| `./bateria.sh arrancar` | Levanta la web: https://cumbres.localhost:8454 (`presidencia` / `Presidencia-Cumbres-2026`) |
+| `./bateria.sh arrancar` | Levanta la web: https://cumbres.localhost:8455 (`presidencia` / `Presidencia-Cumbres-2026`) |
 | `./bateria.sh comprobar [N]` | Comprueba todo, o solo el bloque N con más pistas |
 | `./bateria.sh montar` | Lanza tu `trabajo/montar.sh` |
 | `./bateria.sh cumbres ORDEN` | Lanza tu `trabajo/cumbres.sh`: `./bateria.sh cumbres informe` |
@@ -39,3 +39,15 @@ code .
 | 6 · Copias y actualizaciones | `trabajo/cumbres.sh` |
 | 7 · Integrador: la web se muda | `wp search-replace` y `trabajo/crontab` |
 | ✍️ | `respuestas.md` |
+
+## Repetir la solución en esta copia
+
+Esta copia usa sus propios contenedores y base de datos. Su HTTPS escucha en el puerto local 8455. Con el laboratorio de la copia en marcha, ejecuta:
+
+```bash
+./bateria.sh montar
+./bateria.sh cumbres actualizar
+docker compose exec -T admin wp search-replace 'https://cumbres.localhost:8455' 'https://montana.localhost:8455' --skip-columns=guid --dry-run
+docker compose exec -T admin wp search-replace 'https://cumbres.localhost:8455' 'https://montana.localhost:8455' --skip-columns=guid
+./bateria.sh comprobar
+```
