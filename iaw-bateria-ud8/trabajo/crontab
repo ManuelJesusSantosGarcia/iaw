@@ -2,3 +2,5 @@
 #   minuto  hora  día-del-mes  mes  día-de-la-semana  orden
 # ✍️ 7.2 · La copia, todas las noches a las 3:00, guardando lo que diga en /var/log/cumbres-copia.log (sin borrar lo de antes)
 
+
+0 3 * * * /trabajo/cumbres.sh copia >> /var/log/cumbres-copia.log 2>&1

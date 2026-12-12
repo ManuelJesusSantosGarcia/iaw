@@ -9,7 +9,7 @@ fi
 # (root dentro del contenedor = tú fuera). El chown -R también arregla lo que se quedó a nombre de otro.
 yo=$(stat -c %u /lab/arranque-php.sh); grupo=$(stat -c %g /lab/arranque-php.sh)
 chown -R "$yo:$grupo" /var/www/cumbres
-socat TCP-LISTEN:8454,fork,reuseaddr,bind=127.0.0.1 TCP:nginx:8454 &   # WordPress → sí mismo (ver compose.yaml)
+socat TCP-LISTEN:8455,fork,reuseaddr,bind=127.0.0.1 TCP:nginx:8455 &   # WordPress → sí mismo (ver compose.yaml)
 if [ "$yo" = 0 ]; then
     sed -i 's/^user = .*/user = root/; s/^group = .*/group = root/' /usr/local/etc/php-fpm.d/www.conf
     exec php-fpm -R

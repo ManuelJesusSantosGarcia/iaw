@@ -1,49 +1,57 @@
 #!/usr/bin/env bash
-# montar.sh — Deja la web del club como la quiere la junta directiva, con órdenes de WP-CLI.
-#   ./bateria.sh montar        (se lanza en el contenedor «admin», como tu usuario: nunca root)
-# Regla de oro: se tiene que poder lanzar LAS VECES QUE HAGA FALTA y dejar siempre lo mismo (idempotente). Antes de
-# crear algo, pregunta si ya existe; antes de borrar algo, pregunta si sigue ahí. Mira cómo lo hacen los ejemplos 👀.
 set -euo pipefail
-wp() { command wp --path=/var/www/cumbres "$@"; }      # dónde está WordPress, para lanzarlo desde cualquier carpeta
+wp() { command wp --path=/var/www/cumbres "$@"; }
 
-echo "— Bloque 2 · Usuarios y perfiles —"
-# 👀 2.1 · tesoreria (editora). Primero se pregunta: «wp user get» falla si no existe, y entonces se crea.
+pagina() {
+    local slug=$1 titulo=$2 id
+    shift 2
+    id=$(wp post list --post_type=page --post_status=any --name="$slug" --field=ID)
+    if [[ -n "$id" ]]; then
+        wp post update "$id" --post_title="$titulo" --post_status=publish "$@"
+    else
+        wp post create --post_type=page --post_name="$slug" --post_title="$titulo" --post_status=publish "$@"
+    fi
+}
+
 wp user get tesoreria >/dev/null 2>&1 || wp user create tesoreria tesoreria@cumbres.localhost --role=editor \
-    --display_name="Tesorería" --user_pass=Tesoreria-Cumbres-2026
+    --display_name='Tesorería' --user_pass=Tesoreria-Cumbres-2026
+wp role exists revisor >/dev/null 2>&1 || wp role create revisor Revisor --clone=contributor
+wp cap add revisor edit_others_posts
+if wp user get revision >/dev/null 2>&1; then
+    wp user set-role revision revisor
+else
+    wp user create revision revision@cumbres.localhost --role=revisor --porcelain
+fi
+if wp user get antiguo >/dev/null 2>&1; then
+    wp user delete antiguo --reassign="$(wp user get presidencia --field=ID)" --yes
+fi
 
-# ✍️ 2.2 y 2.3 · El rol «revisor» (nombre visible «Revisor»): como un colaborador, pero además corrige las entradas de
-#    los demás (la capacidad edit_others_posts). Publicar, NO. Pista: wp role exists · wp role create … --clone=… · wp cap add
+for plugin in hello akismet; do
+    if wp plugin is-installed "$plugin"; then
+        if wp plugin is-active "$plugin"; then wp plugin deactivate "$plugin"; fi
+        wp plugin delete "$plugin"
+    fi
+done
+for plugin in contact-form-7 wordpress-importer; do
+    if ! wp plugin is-installed "$plugin"; then wp plugin install "$plugin"; fi
+    if ! wp plugin is-active "$plugin"; then wp plugin activate "$plugin"; fi
+done
+formularios=$(wp post list --post_type=wpcf7_contact_form --field=ID)
+formulario=${formularios%%$'\n'*}
+[[ -n "$formulario" ]] || { echo 'Contact Form 7 no ha creado un formulario' >&2; exit 1; }
+pagina contacto Contacto --post_content="[contact-form-7 id=\"$formulario\"]"
+wp option update comment_moderation 1
+wp option update close_comments_for_old_posts 1
+wp option update close_comments_days_old 30
+if ! wp theme is-installed twentytwentyfive; then wp theme install twentytwentyfive; fi
+if ! wp theme is-active twentytwentyfive; then wp theme activate twentytwentyfive; fi
+temas=$(wp theme list --status=inactive --field=name)
+while IFS= read -r tema; do
+    if [[ -n "$tema" ]]; then wp theme delete "$tema"; fi
+done <<< "$temas"
+pagina quienes-somos 'Quiénes somos' --page_template=page-no-title
 
-# ✍️ 2.4 · La usuaria «revision» (revision@cumbres.localhost), con el rol revisor
-
-# ✍️ 2.5 · Fuera «antiguo» (el administrador que montó la web y ya no está), pero sus entradas se quedan: pasan a presidencia
-
-echo "— Bloque 3 · Módulos y plantillas —"
-# 👀 3.1 · Hello Dolly fuera. Primero se pregunta si sigue instalado.
-if wp plugin is-installed hello; then wp plugin delete hello; fi
-
-# ✍️ 3.2 · Akismet fuera también: que no quede ningún plugin sin usar
-
-# ✍️ 3.3 · El formulario de contacto: Contact Form 7 activo y una página «Contacto» (dirección /contacto/) con su
-#    formulario. Al activarse crea «Formulario de contacto 1»: su número lo da
-#    wp post list --post_type=wpcf7_contact_form --field=ID   y en la página va el código corto [contact-form-7 id="N"]
-
-# ✍️ 3.4 · Los comentarios: siempre a moderación, y se cierran solos en las entradas de más de 30 días
-#    (las opciones: comment_moderation, close_comments_for_old_posts y close_comments_days_old)
-
-# ✍️ 3.5 · Un solo tema: Twenty Twenty-Five, activo. Los demás, fuera
-
-# ✍️ 3.6 · La página «Quiénes somos» (/quienes-somos/) con la plantilla «Página sin título» (page-no-title)
-
-echo "— Bloque 4 · Importar —"
-# ✍️ 4.1 · El importador de WordPress (wordpress-importer), instalado y activo
-
-# ✍️ 4.2 · Las salidas de 2025 de la web antigua: /trabajo/salidas-2025.xml, a nombre de presidencia
-
-echo "— Bloque 5 · Sindicación —"
-# ✍️ 5.1 · El feed: las 5 últimas entradas y solo el resumen (posts_per_rss y rss_use_excerpt)
-
-# ✍️ 5.3 · La página «Avisos» (/avisos/) con el bloque RSS de un feed de fuera, las 5 últimas
-#    El bloque, en el contenido: <!-- wp:rss {"feedURL":"https://…","itemsToShow":5} /-->
-
-echo "✔ montar.sh: terminado"
+wp import /trabajo/salidas-2025.xml --authors=skip --user=presidencia
+wp option update posts_per_rss 5
+wp option update rss_use_excerpt 1
+pagina avisos Avisos --post_content='<!-- wp:rss {"feedURL":"https://www.boe.es/rss/canal.php?c=ayudas","itemsToShow":5} /-->'
