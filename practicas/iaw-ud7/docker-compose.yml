@@ -1,0 +1,95 @@
+name: iaw-ud7
+
+# Laboratorio UD7 · WordPress sobre SU pila: «La Gaceta del Barrio»
+#   navegador ──HTTPS :8450──▶ nginx ──FastCGI──▶ php (PHP-FPM 8.3 + extensiones de WordPress) ──▶ db (MariaDB 11.4)
+#                                                  admin (wp-cli + mariadb: lo usa comprobar.sh; en la UD8, tú) ──┘
+# Una sola dirección para todo: https://gaceta.localhost:8450. WordPress guarda su dirección en la base de datos y
+# tiene que valer igual desde fuera (tu navegador) y desde dentro (WordPress se llama a sí mismo: Salud del sitio,
+# wp-cron). El navegador y curl llevan cualquier *.localhost a 127.0.0.1 (RFC 6761), así que en «php» y en «cliente»
+# un socat reenvía su 127.0.0.1:8450 al contenedor nginx; y Nginx escucha dentro en el mismo 8450 que fuera.
+# Puertos del host: 8086 (HTTP) y 8450 (HTTPS). UD2 8080/8443 … UD6 8085/8449: no chocan.
+
+services:
+
+  nginx:
+    build: { context: ., dockerfile: Dockerfile.nginx }
+    image: iaw-ud7-nginx
+    container_name: ud7-nginx
+    hostname: nginx
+    command: ["/lab/arranque-nginx.sh"]
+    ports:
+      - "8086:80"
+      - "8450:8450"
+    volumes:
+      - ./arranque-nginx.sh:/lab/arranque-nginx.sh:ro
+      - ./servidor/nginx:/etc/nginx/sites-available     # tus sitios: gaceta.conf (y wiki.conf en la sesión 2)
+      - ./www/gaceta:/var/www/gaceta                    # WordPress
+      - ./www/wiki:/var/www/wiki                        # DokuWiki (sesión 2)
+      - ./certs:/etc/ssl/lab:ro
+      - ./logs:/var/log/nginx
+    networks: [lab, interna]
+    depends_on: [php]
+
+  php:
+    build: { context: ., dockerfile: Dockerfile.php }
+    image: iaw-ud7-php
+    container_name: ud7-php
+    hostname: php
+    command: ["/lab/arranque-php.sh"]
+    environment:
+      PHP_INI_SCAN_DIR: ":/etc/gaceta/php"           # además de lo de siempre, lee tus .ini de servidor/php
+    volumes:
+      - ./arranque-php.sh:/lab/arranque-php.sh:ro
+      - ./www/gaceta:/var/www/gaceta
+      - ./www/wiki:/var/www/wiki
+      - ./servidor/php:/etc/gaceta/php:ro
+    networks: [lab, interna]                    # «lab» tiene salida a internet: WordPress instala temas y plugins
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: mariadb:11.4
+    container_name: ud7-db
+    hostname: db
+    environment:
+      MARIADB_ROOT_PASSWORD: raiz-del-lab      # solo para el laboratorio: en un servidor, nunca en un fichero así
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 20
+    networks: [interna]                         # la base de datos NO se ve desde fuera
+
+  admin:
+    image: wordpress:cli-php8.3
+    container_name: ud7-admin
+    hostname: admin
+    command: ["sleep", "infinity"]
+    user: "${YO:-1000:1000}"                      # tu usuario (lo pone comprobar.sh en .env): lo que crea wp es tuyo
+    environment:
+      HOME: /tmp
+      WP_CLI_ALLOW_ROOT: "1"                      # con Docker sin root, «tú» eres root dentro: que wp no se niegue
+    working_dir: /var/www/gaceta
+    volumes:
+      - ./www/gaceta:/var/www/gaceta
+    networks: [lab, interna]
+    depends_on:
+      db: { condition: service_healthy }
+
+  cliente:
+    image: alpine:3.20
+    container_name: ud7-cliente
+    hostname: cliente
+    # curl, y socat para que https://gaceta.localhost:8450 (= 127.0.0.1:8450) llegue al contenedor nginx
+    command: sh -c "apk add --no-cache curl socat >/dev/null && exec socat TCP-LISTEN:8450,fork,reuseaddr TCP:nginx:8450"
+    networks: [lab]
+    depends_on: [nginx]
+
+volumes:
+  datos: {}
+
+networks:
+  lab: {}
+  interna:
+    internal: true
