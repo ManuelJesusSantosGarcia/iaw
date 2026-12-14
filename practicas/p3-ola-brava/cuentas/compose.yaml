@@ -1,0 +1,55 @@
+# Ola Brava · las cuentas de la escuela (P3, segunda parte del bloque A): la nube con un solo login.
+#   navegador ──:8471──▶ nube (Nextcloud) ──▶ db (MariaDB, red interna)
+#   navegador ──:8472──▶ sso  (Keycloak: quién es cada uno)
+#   nube ──por dentro, http://sso:8080──▶ sso   (para canjear el código del login)
+# Las contraseñas salen de .env (copia de .env.ejemplo, que no va a Git).
+name: olabrava-cuentas
+
+services:
+
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${BD_ROOT_CLAVE}
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 30
+    networks: [interna]
+
+  nube:
+    image: nextcloud:34.0.5-apache
+    ports:
+      - "8471:80"
+    volumes:
+      - nube:/var/www/html
+    networks: [interna, salida]
+    depends_on:
+      db: { condition: service_healthy }
+
+  sso:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${SSO_ADMIN_CLAVE}
+      KC_HOSTNAME: http://sso.localhost:8472     # la dirección del navegador: la que va dentro de los tokens
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"    # pero a Nextcloud, que llega por dentro, le contesta en http://sso:8080
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8472:8080"
+    volumes:
+      - sso:/opt/keycloak/data
+    networks: [interna, salida]
+
+volumes:
+  datos: {}
+  nube: {}
+  sso: {}
+
+networks:
+  interna:
+    internal: true
+  salida: {}

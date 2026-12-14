@@ -1,0 +1,54 @@
+# Ola Brava · la web de la escuela (P3, bloque A): WordPress sobre su pila (Nginx + PHP-FPM + MariaDB) y WP-CLI para administrarlo.
+#   navegador ──HTTP :8470──▶ nginx ──FastCGI──▶ php (PHP-FPM con WordPress) ──▶ db (MariaDB)
+#                                                admin (WP-CLI) ─────────────────┘
+name: olabrava-web
+
+services:
+
+  nginx:
+    image: nginx:1.30.6-alpine
+    ports:
+      - "8470:80"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro          # tu configuración: olabrava.conf
+      - ./wordpress:/var/www/html:ro          # WordPress (Nginx solo lo lee)
+    depends_on: [php]
+
+  php:
+    image: wordpress:7.1.4-php8.3-fpm-alpine
+    user: "1000:1000"                         # tu usuario: lo que cree WordPress será tuyo
+    environment:
+      PHP_INI_SCAN_DIR: ":/etc/olabrava/php"  # además de lo de siempre, PHP lee tus .ini de php/
+    volumes:
+      - ./wordpress:/var/www/html             # la primera vez, la imagen copia aquí WordPress
+      - ./php:/etc/olabrava/php:ro
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: raiz-olabrava    # solo para la práctica: en un servidor, nunca así
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 20
+
+  admin:
+    image: wordpress:cli-2.12.0-php8.3
+    user: "1000:1000"
+    command: ["sleep", "infinity"]
+    environment:
+      HOME: /tmp
+    working_dir: /var/www/html
+    volumes:
+      - ./wordpress:/var/www/html
+      - ./trabajo:/trabajo                    # tus scripts
+      - ./copias:/copias                      # las copias de seguridad
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  datos: {}
